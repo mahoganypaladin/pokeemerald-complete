@@ -5149,7 +5149,85 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
 
         ability = ABILITY_NONE;
         if (SearchTraits(battlerTraits, ABILITY_FORECAST))
+        {
             ability = ABILITY_FORECAST;
+            for (i = 0; i < MAX_MON_MOVES; i++)
+            {
+                if (gBattleMons[battler].moves[i] == MOVE_RAIN_DANCE)
+                {
+                    if (!(gBattleWeather & B_WEATHER_RAIN))
+                    {
+                        gBattleWeather = B_WEATHER_RAIN_NORMAL;
+                        gBattleScripting.animArg1 = B_ANIM_RAIN_CONTINUES;
+                        if ((traitCheck = SearchTraits(battlerTraits, ABILITY_FORECAST)) && !gSpecialStatuses[battler].switchInTraitDone[traitCheck - 1])
+                        {
+                            effect += CommonSwitchInAbilities(battler, ABILITY_FORECAST, traitCheck, BattleScript_BattlerFormChangeWithString);
+                            effect += CommonSwitchInAbilities(battler, ABILITY_FORECAST, traitCheck, BattleScript_DrizzleActivates);
+                        }
+                        effect++;
+                    }
+                    break;
+                }
+                else if (gBattleMons[battler].moves[i] == MOVE_SANDSTORM)
+                {
+                    if (!(gBattleWeather & B_WEATHER_SANDSTORM))
+                    {
+                        gBattleWeather = B_WEATHER_SANDSTORM;
+                        gBattleScripting.animArg1 = B_ANIM_SANDSTORM_CONTINUES;
+                        if ((traitCheck = SearchTraits(battlerTraits, ABILITY_FORECAST)) && !gSpecialStatuses[battler].switchInTraitDone[traitCheck - 1])
+                        {
+                            effect += CommonSwitchInAbilities(battler, ABILITY_FORECAST, traitCheck, BattleScript_BattlerFormChangeWithString);
+                            effect += CommonSwitchInAbilities(battler, ABILITY_FORECAST, traitCheck, BattleScript_SandstreamActivates);
+                        }
+                        effect++;
+                    }
+                    break;
+                }
+                else if (gBattleMons[battler].moves[i] == MOVE_SUNNY_DAY)
+                {
+                    if (!(gBattleWeather & B_WEATHER_SUN))
+                    {
+                        gBattleWeather = B_WEATHER_SUN_NORMAL;
+                        gBattleScripting.animArg1 = B_ANIM_SUN_CONTINUES;
+                        if ((traitCheck = SearchTraits(battlerTraits, ABILITY_FORECAST)) && !gSpecialStatuses[battler].switchInTraitDone[traitCheck - 1])
+                        {
+                            effect += CommonSwitchInAbilities(battler, ABILITY_FORECAST, traitCheck, BattleScript_BattlerFormChangeWithString);
+                            effect += CommonSwitchInAbilities(battler, ABILITY_FORECAST, traitCheck, BattleScript_DroughtActivates);
+                        }
+                        effect++;
+                    }
+                    break;
+                }
+                else if (gBattleMons[battler].moves[i] == MOVE_HAIL || gBattleMons[battler].moves[i] == MOVE_SNOWSCAPE || gBattleMons[battler].moves[i] == MOVE_CHILLY_RECEPTION)
+                {
+                    if (!(gBattleWeather & (B_WEATHER_HAIL | B_WEATHER_SNOW)))
+                    {
+                        if (B_OVERWORLD_SNOW >= GEN_9)
+                        {
+                            gBattleWeather = B_WEATHER_SNOW;
+                            gBattleScripting.animArg1 = B_ANIM_SNOW_CONTINUES;
+                            if ((traitCheck = SearchTraits(battlerTraits, ABILITY_FORECAST)) && !gSpecialStatuses[battler].switchInTraitDone[traitCheck - 1])
+                            {
+                                effect += CommonSwitchInAbilities(battler, ABILITY_FORECAST, traitCheck, BattleScript_BattlerFormChangeWithString);
+                                effect += CommonSwitchInAbilities(battler, ABILITY_FORECAST, traitCheck, BattleScript_SnowWarningActivatesSnow);
+                            }
+                        }
+                        else
+                        {
+                            gBattleWeather = B_WEATHER_HAIL;
+                            gBattleScripting.animArg1 = B_ANIM_HAIL_CONTINUES;
+                            if ((traitCheck = SearchTraits(battlerTraits, ABILITY_FORECAST)) && !gSpecialStatuses[battler].switchInTraitDone[traitCheck - 1])
+                            {
+                                effect += CommonSwitchInAbilities(battler, ABILITY_FORECAST, traitCheck, BattleScript_BattlerFormChangeWithString);
+                                effect += CommonSwitchInAbilities(battler, ABILITY_FORECAST, traitCheck, BattleScript_SnowWarningActivatesHail);
+                            }
+                        }
+                        effect++;
+                    }
+                    break;
+                }
+            }
+        }
         else if (SearchTraits(battlerTraits, ABILITY_FLOWER_GIFT))
             ability = ABILITY_FLOWER_GIFT;
         else if (SearchTraits(battlerTraits, ABILITY_ICE_FACE))
@@ -5173,7 +5251,8 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                 gBattleScripting.battler = battler;
                 gBattleMons[battler].volatiles.transformWeatherAbilityDone = TRUE;
                 PushTraitStack(battler, ability);
-                BattleScriptCall(BattleScript_BattlerFormChangeWithString);
+                if (ability != ABILITY_FORECAST)
+                    BattleScriptCall(BattleScript_BattlerFormChangeWithString);
                 effect++;
             }
         }
