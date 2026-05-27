@@ -48,6 +48,12 @@ InsideOfTruck_EventScript_SetIntroFlagsFemale::
 	end
 
 InsideOfTruck_EventScript_MovingBox::
+	@ givemon SPECIES_CASTFORM, 10
+	@ setmonmove 0, 0, MOVE_RAIN_DANCE
+	@ setmonmove 0, 1, MOVE_SUNNY_DAY
+	@ setmonmove 0, 2, MOVE_HAIL
+	@ setmonmove 0, 3, MOVE_SANDSTORM
+	@ trainerbattle_single TRAINER_PAT, Route121_Text_PatIntro, Route121_Text_PatDefeat 
 	msgbox InsideOfTruck_Text_BoxPrintedWithMonLogo, MSGBOX_SIGN
 	end
 
