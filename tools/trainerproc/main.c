@@ -18,8 +18,11 @@
 #define MAX_TRAINER_ITEMS 4
 #define PARTY_SIZE 255
 #define MAX_MON_MOVES 4
+#define MAX_MON_ITEMS 2 // Separate from the battle_util MAX_MON_ITEMS option.
 #define MAX_MON_TAGS 32
 #define STARTING_STATUS_COUNT 64
+int excludedSlots[MAX_MON_ITEMS] = {}; //Used to designate slots that should not auto populate with form specific held items.  Only needed when using slot categories.
+
 
 struct String
 {
@@ -45,13 +48,19 @@ enum BattleType
     BATTLE_TYPE_DOUBLE,
 };
 
+enum MultiParty
+{
+    MULTI_PARTY_FULL,
+    MULTI_PARTY_HALF,
+};
+
 // TODO: Support Hidden Power.
 struct Pokemon
 {
     struct String nickname;
     struct String species;
     enum Gender gender;
-    struct String item;
+    struct String item[MAX_MON_ITEMS];
     int header_line;
 
     struct Stats evs;
@@ -158,8 +167,8 @@ struct Trainer
     struct String macro;
     int macro_line;
 
-    struct String back_pic;
-    int back_pic_line;
+    enum MultiParty multi_team;
+    int multi_team_line;
 };
 
 static bool is_empty_string(struct String s)
@@ -202,6 +211,16 @@ static bool ends_with(struct String s, const char *suffix)
         }
         return true;
     }
+}
+
+static bool is_excluded_slot(int slot)
+{
+    for (int i = 0; i < MAX_MON_ITEMS; i++)
+    {
+        if (excludedSlots[i] == slot)
+            return true;
+    }
+    return false;
 }
 
 static struct String literal_string(const char *s)
@@ -694,6 +713,7 @@ static bool parse_pokemon_header(struct Parser *p, struct Token *nickname, struc
     assert(p && nickname && species && gender && item);
     struct Parser p_ = *p;
     struct Token first = {}, second = {}, third = {};
+    int i = 0;
 
     if (!match_species_identifier(&p_, &first))
         return false;
@@ -743,20 +763,32 @@ static bool parse_pokemon_header(struct Parser *p, struct Token *nickname, struc
 
     skip_whitespace(&p_);
     if (match_exact(&p_, "@"))
-    {
-        skip_whitespace(&p_);
-        if (!match_human_identifier(&p_, item))
-            return set_parse_error(p, p_.location, "expected item");
+    { 
+        // clear item list
+for(i = 0; i < MAX_MON_ITEMS; ++i)
+            item[i] = (struct Token) {};
+
+         for (i = 0; i < MAX_MON_ITEMS; ++i)
+         {
+            skip_whitespace(&p_);
+            if (!match_human_identifier(&p_, &item[i])) //asigns token
+                return set_parse_error(p, p_.location, "expected item");
+            skip_whitespace(&p_);
+            if (match_eol(&p_))
+                break;
+            else if (!match_exact(&p_, "/"))
+                return set_parse_error(p, p_.location, "expected '/' or newline");
+        }
     }
     else
     {
-        *item = (struct Token) {};
+        for(i = 0; i < MAX_MON_ITEMS; ++i)
+            item[i] = (struct Token) {};
+        skip_whitespace(&p_);
+        if (!match_eol(&p_))
+            return set_parse_error(p, p_.location, "unexpected character in Pokemon header");
     }
-
-    skip_whitespace(&p_);
-    if (!match_eol(&p_))
-        return set_parse_error(p, p_.location, "unexpected character in Pokemon header");
-
+    
     *p = p_;
     return true;
 }
@@ -889,6 +921,24 @@ static bool token_battle_type(struct Parser *p, const struct Token *t, enum Batt
     else
     {
         return set_parse_error(p, t->location, "invalid battle type");
+    }
+}
+
+static bool token_multi_team_type(struct Parser *p, const struct Token *t, enum MultiParty *g)
+{
+    if (is_literal_token(t, "Full"))
+    {
+        *g = MULTI_PARTY_FULL;
+        return true;
+    }
+    else if (is_literal_token(t, "Half"))
+    {
+        *g = MULTI_PARTY_HALF;
+        return true;
+    }
+    else
+    {
+        return set_parse_error(p, t->location, "invalid multi party type");
     }
 }
 
@@ -1156,7 +1206,7 @@ static bool parse_trainer(struct Parser *p, const struct Parsed *parsed, struct 
 
     while (match_empty_line(p)) {}
     struct Token id;
-    struct Token nickname, species, gender, item;
+    struct Token nickname, species, gender, item[MAX_MON_ITEMS];
     if (!parse_section(p, &id))
     {
         if (!p->error)
@@ -1305,16 +1355,17 @@ static bool parse_trainer(struct Parser *p, const struct Parsed *parsed, struct 
             trainer->macro_line = value.location.line;
             trainer->macro = token_string(&value);
         }
-        else if (is_literal_token(&key, "Back Pic"))
+        else if (is_literal_token(&key, "Multi Party"))
         {
-            if (trainer->back_pic_line)
-                any_error = !set_show_parse_error(p, key.location, "duplicate 'Back Pic'");
-            trainer->back_pic_line = value.location.line;
-            trainer->back_pic = token_string(&value);
+            if (trainer->multi_team_line)
+                any_error = !set_show_parse_error(p, key.location, "duplicate 'Multi Party'");
+            trainer->multi_team_line = value.location.line;
+            if (!token_multi_team_type(p, &value, &trainer->multi_team))
+                any_error = !show_parse_error(p);
         }
         else
         {
-            any_error = !set_show_parse_error(p, key.location, "expected one of 'Name', 'Class', 'Pic', 'Gender', 'Music', 'Items', 'Battle Type', 'Difficulty', 'Party Size', 'Pool Rules', 'Pool Pick Functions', 'Pool Prune' or 'AI'");
+            any_error = !set_show_parse_error(p, key.location, "expected one of 'Name', 'Class', 'Pic', 'Back Pic', 'Gender', 'Music', 'Items', 'Battle Type', 'Difficulty', 'Party Size', 'Multi Party', 'Pool Rules', 'Pool Pick Functions', 'Pool Prune' or 'AI'");
         }
     }
     if (!trainer->pic_line && !trainer->macro_line)
@@ -1327,7 +1378,7 @@ static bool parse_trainer(struct Parser *p, const struct Parsed *parsed, struct 
 
         // Continue if the line is the start of a new Pokemon.
         struct Parser p_ = *p;
-        if (!parse_pokemon_header(&p_, &nickname, &species, &gender, &item))
+        if (!parse_pokemon_header(&p_, &nickname, &species, &gender, item))
             return false;
     }
 
@@ -1337,7 +1388,7 @@ static bool parse_trainer(struct Parser *p, const struct Parsed *parsed, struct 
 
         // Parse first line.
         while (match_empty_line(p)) {}
-        if (!parse_pokemon_header(p, &nickname, &species, &gender, &item))
+        if (!parse_pokemon_header(p, &nickname, &species, &gender, item))
         {
             if (i > 0 || ends_with(trainer->id, "_NONE") || !is_empty_string(trainer->copy_pool))
                 break;
@@ -1365,7 +1416,11 @@ static bool parse_trainer(struct Parser *p, const struct Parsed *parsed, struct 
             pokemon->gender = GENDER_ANY;
         else if (!token_gender(p, &gender, &pokemon->gender))
             any_error = !show_parse_error(p);
-        pokemon->item = token_string(&item);
+        
+        for (int i = 0; i < MAX_MON_ITEMS; i++)
+        {
+            pokemon->item[i] = token_string(&item[i]);
+        }
         pokemon->header_line = species.location.line;
 
         for (int i = 0; gendered_species[i].species; i++)
@@ -1390,11 +1445,17 @@ static bool parse_trainer(struct Parser *p, const struct Parsed *parsed, struct 
 
         for (int i = 0; itemed_species[i].species; i++)
         {
-            if (is_literal_string(pokemon->species, itemed_species[i].form)
-             && is_empty_string(pokemon->item))
+            if (is_literal_string(pokemon->species, itemed_species[i].form))
             {
-                pokemon->species = literal_string(itemed_species[i].species);
-                pokemon->item = literal_string(itemed_species[i].item);
+                for (int j = 0; j < MAX_MON_ITEMS; j++)
+                {
+                    if (is_empty_string(pokemon->item[j]) && !is_excluded_slot(j))
+                    {
+                        pokemon->species = literal_string(itemed_species[i].species);
+                        pokemon->item[j] = literal_string(itemed_species[i].item);
+                        break;
+                    }
+                }
             }
         }
 
@@ -1552,7 +1613,7 @@ static bool parse_trainer(struct Parser *p, const struct Parsed *parsed, struct 
 
             // Continue if the line is the start of a new Pokemon.
             struct Parser p_ = *p;
-            if (!parse_pokemon_header(&p_, &nickname, &species, &gender, &item))
+            if (!parse_pokemon_header(&p_, &nickname, &species, &gender, item))
                 return false;
         }
     }
@@ -1820,7 +1881,7 @@ static void fprint_trainers(const char *output_path, FILE *f, struct Parsed *par
         {
             fprintf(f, "#line %d\n", trainer->pic_line);
             fprintf(f, "        .trainerPic = ");
-            fprint_constant(f, "TRAINER_PIC_FRONT", trainer->pic);
+            fprint_constant(f, "TRAINER_PIC", trainer->pic);
             fprintf(f, ",\n");
         }
 
@@ -1928,19 +1989,20 @@ static void fprint_trainers(const char *output_path, FILE *f, struct Parsed *par
             fprint_string(f, trainer->copy_pool);
             fprintf(f, ",\n");
         }
-        if (!is_empty_string(trainer->back_pic))
+
+        if (trainer->multi_team_line)
         {
-            fprintf(f, "#line %d\n", trainer->back_pic_line);
-            fprintf(f, "        .trainerBackPic = ");
-            fprint_constant(f, "TRAINER_PIC_BACK", trainer->back_pic);
-            fprintf(f, ",\n");
+            fprintf(f, "#line %d\n", trainer->multi_team_line);
+            fprintf(f, "        .multiTeamSize = ");
+            if (trainer->multi_team == MULTI_PARTY_HALF)
+                fprintf(f, "MULTI_TEAM_SIZE_HALF,\n");
+            else
+                fprintf(f, "MULTI_TEAM_SIZE_FULL,\n");
         }
-        else // defaults to front pic in absence of defined back pic
+        else // default to full parties
         {
-            fprintf(f, "#line %d\n", trainer->back_pic_line);
-            fprintf(f, "        .trainerBackPic = ");
-            fprint_constant(f, "TRAINER_PIC_FRONT", trainer->pic);
-            fprintf(f, ",\n");
+            fprintf(f, "#line %d\n", trainer->multi_team_line);
+            fprintf(f, "        .multiTeamSize = MULTI_TEAM_SIZE_FULL,\n");
         }
 
         if (trainer->macro_line)
@@ -2002,12 +2064,17 @@ static void fprint_trainers(const char *output_path, FILE *f, struct Parsed *par
                     break;
             }
 
-            if (!is_empty_string(pokemon->item))
+            if (!is_empty_string(pokemon->item[0]))
             {
                 fprintf(f, "#line %d\n", pokemon->header_line);
-                fprintf(f, "            .heldItem = ");
-                fprint_constant(f, "ITEM", pokemon->item);
-                fprintf(f, ",\n");
+                fprintf(f, "            .heldItem = { ");
+                for (int i = 0; i < MAX_MON_ITEMS; i++)
+                {
+                    if (i > 0)
+                        fprintf(f, ", ");
+                    fprint_constant(f, "ITEM", pokemon->item[i]);
+                }
+                fprintf(f, " },\n");
             }
 
             if (pokemon->evs_line)

@@ -27,7 +27,7 @@ SINGLE_BATTLE_TEST("Beat Up hits the target for each non-fainted, non-statused m
         ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
         ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
         NOT ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
-        MESSAGE("The Pokémon was hit 4 time(s)!");
+        MESSAGE("The Pokémon was hit 4 times!");
     } THEN {
         if (gen == GEN_5) {
             EXPECT_EQ(gBattleStruct->beatUpSpecies[0], SPECIES_WOBBUFFET);
@@ -59,7 +59,7 @@ SINGLE_BATTLE_TEST("Beat Up doesn't consider Comatose as a status")
         ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
         ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
         NOT ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
-        MESSAGE("The Pokémon was hit 2 time(s)!");
+        MESSAGE("The Pokémon was hit 2 times!");
     }
 }
 
@@ -77,7 +77,7 @@ SINGLE_BATTLE_TEST("Beat Up doesn't list party member's name (Gen5+)")
             MESSAGE("Wobbuffet's attack!");
             MESSAGE("Wynaut's attack!");
         }
-        MESSAGE("The Pokémon was hit 2 time(s)!");
+        MESSAGE("The Pokémon was hit 2 times!");
     }
 }
 
@@ -155,7 +155,7 @@ SINGLE_BATTLE_TEST("Beat Up's damage considers stat stage changes (Gen5+)", s16 
 
 SINGLE_BATTLE_TEST("Beat Up's damage considers Huge Power and Choice Band (Gen5+)", s16 damage)
 {
-    u16 ability;
+    enum Ability ability;
     enum Item item;
 
     PARAMETRIZE { ability = ABILITY_THICK_FAT;   item = ITEM_NONE; }
@@ -200,10 +200,10 @@ SINGLE_BATTLE_TEST("Beat Up lists each party member's name")
     }
 }
 
-SINGLE_BATTLE_TEST("Beat Up's damage is typeless", s16 damage)
+SINGLE_BATTLE_TEST("Beat Up's damage is typeless (up to Gen4)", s16 damage)
 {
-    u16 defender = SPECIES_WOBBUFFET;
-    u16 type1, type2;
+    enum Species defender = SPECIES_WOBBUFFET;
+    enum Type type1, type2;
 
     PARAMETRIZE { defender = SPECIES_BLISSEY; }   // Normal
     PARAMETRIZE { defender = SPECIES_MACHAMP; }     // Fighting
@@ -225,7 +225,7 @@ SINGLE_BATTLE_TEST("Beat Up's damage is typeless", s16 damage)
     PARAMETRIZE { defender = SPECIES_SYLVEON; }     // Fairy
 
     GIVEN {
-        WITH_CONFIG(B_BEAT_UP, GEN_3);
+        WITH_CONFIG(B_BEAT_UP, GEN_4);
         type1 = GetSpeciesType(defender, 0);
         type2 = GetSpeciesType(defender, 1);
         ASSUME(type2 == type1 || type2 == TYPE_MYSTERY); // Ensure monotype targets
@@ -235,12 +235,8 @@ SINGLE_BATTLE_TEST("Beat Up's damage is typeless", s16 damage)
         TURN { MOVE(player, MOVE_BEAT_UP); }
     } SCENE {
         ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
+        EFFECTIVENESS_SE(opponent, SE_EFFECTIVE);
         HP_BAR(opponent, captureDamage: &results[i].damage);
-        NONE_OF {
-            MESSAGE("It's super effective!");
-            MESSAGE("It's not very effective...");
-            MESSAGE("It doesn't affect");
-        }
     } THEN {
         EXPECT_GT(results[i].damage, 0);
     }
@@ -350,7 +346,7 @@ SINGLE_BATTLE_TEST("Beat Up ignores stat stage changes", s16 damage)
 
 SINGLE_BATTLE_TEST("Beat Up ignores Huge Power", s16 damage)
 {
-    u16 ability;
+    enum Ability ability;
 
     PARAMETRIZE { ability = ABILITY_THICK_FAT; }
     PARAMETRIZE { ability = ABILITY_HUGE_POWER; }
@@ -393,3 +389,126 @@ SINGLE_BATTLE_TEST("Beat Up ignores Choice Band", s16 damage)
             EXPECT_EQ(results[i].damage, results[0].damage);
     }
 }
+
+#if MAX_MON_TRAITS > 1
+SINGLE_BATTLE_TEST("Beat Up doesn't consider Comatose as a status (Traits)")
+{
+    GIVEN {
+        PLAYER(SPECIES_WOBBUFFET);
+        PLAYER(SPECIES_KOMALA) { Ability(ABILITY_LIGHT_METAL); Innates(ABILITY_COMATOSE); }
+        PLAYER(SPECIES_WYNAUT) { HP(0); }
+        PLAYER(SPECIES_WYNAUT) { Status1(STATUS1_POISON); }
+        PLAYER(SPECIES_WYNAUT) { Status1(STATUS1_SLEEP); }
+        OPPONENT(SPECIES_WOBBUFFET);
+    } WHEN {
+        TURN { MOVE(player, MOVE_BEAT_UP); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
+        NOT ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
+        MESSAGE("The Pokémon was hit 2 times!");
+    }
+}
+
+SINGLE_BATTLE_TEST("Beat Up's damage considers Huge Power and Choice Band (Gen5+) (Traits)", s16 damage)
+{
+    enum Ability ability;
+    enum Item item;
+
+    PARAMETRIZE { ability = ABILITY_THICK_FAT;   item = ITEM_NONE; }
+    PARAMETRIZE { ability = ABILITY_HUGE_POWER;  item = ITEM_NONE; }
+    PARAMETRIZE { ability = ABILITY_THICK_FAT;   item = ITEM_CHOICE_BAND; }
+
+    GIVEN {
+        WITH_CONFIG(B_BEAT_UP, GEN_5);
+        PLAYER(SPECIES_AZUMARILL) { Ability(ABILITY_SAP_SIPPER); Innates(ability); Item(item); Moves(MOVE_BEAT_UP); }
+        PLAYER(SPECIES_WYNAUT);
+        OPPONENT(SPECIES_WOBBUFFET);
+    } WHEN {
+        TURN { MOVE(player, MOVE_BEAT_UP); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } THEN {
+        if (i == 1)
+            EXPECT_GT(results[i].damage, results[0].damage);
+        if (i == 2)
+            EXPECT_GT(results[i].damage, results[0].damage);
+    }
+}
+
+SINGLE_BATTLE_TEST("Beat Up ignores Huge Power (Traits)", s16 damage)
+{
+    enum Ability ability;
+
+    PARAMETRIZE { ability = ABILITY_THICK_FAT; }
+    PARAMETRIZE { ability = ABILITY_HUGE_POWER; }
+
+    GIVEN {
+        WITH_CONFIG(B_BEAT_UP, GEN_3);
+        PLAYER(SPECIES_AZUMARILL) { Ability(ABILITY_SAP_SIPPER); Innates(ability); Moves(MOVE_BEAT_UP); }
+        PLAYER(SPECIES_WYNAUT);
+        OPPONENT(SPECIES_WOBBUFFET);
+    } WHEN {
+        TURN { MOVE(player, MOVE_BEAT_UP); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } THEN {
+        if (ability == ABILITY_HUGE_POWER)
+            EXPECT_EQ(results[i].damage, results[0].damage);
+    }
+}
+#endif
+
+#if MAX_MON_ITEMS > 1
+SINGLE_BATTLE_TEST("Beat Up's damage considers Huge Power and Choice Band (Gen5+) (Items)", s16 damage)
+{
+    enum Ability ability;
+    enum Item item;
+
+    PARAMETRIZE { ability = ABILITY_THICK_FAT;   item = ITEM_NONE; }
+    PARAMETRIZE { ability = ABILITY_HUGE_POWER;  item = ITEM_NONE; }
+    PARAMETRIZE { ability = ABILITY_THICK_FAT;   item = ITEM_CHOICE_BAND; }
+
+    GIVEN {
+        WITH_CONFIG(B_BEAT_UP, GEN_5);
+        PLAYER(SPECIES_AZUMARILL) { Ability(ability); Items(ITEM_GREAT_BALL, item); Moves(MOVE_BEAT_UP); }
+        PLAYER(SPECIES_WYNAUT);
+        OPPONENT(SPECIES_WOBBUFFET);
+    } WHEN {
+        TURN { MOVE(player, MOVE_BEAT_UP); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } THEN {
+        if (i == 1)
+            EXPECT_GT(results[i].damage, results[0].damage);
+        if (i == 2)
+            EXPECT_GT(results[i].damage, results[0].damage);
+    }
+}
+
+SINGLE_BATTLE_TEST("Beat Up ignores Choice Band (Items)", s16 damage)
+{
+    enum Item item;
+
+    PARAMETRIZE { item = ITEM_NONE; }
+    PARAMETRIZE { item = ITEM_CHOICE_BAND; }
+
+    GIVEN {
+        WITH_CONFIG(B_BEAT_UP, GEN_3);
+        PLAYER(SPECIES_URSARING) { Items(ITEM_GREAT_BALL, item); Moves(MOVE_BEAT_UP); }
+        PLAYER(SPECIES_WYNAUT);
+        OPPONENT(SPECIES_WOBBUFFET);
+    } WHEN {
+        TURN { MOVE(player, MOVE_BEAT_UP); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_BEAT_UP, player);
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } THEN {
+        if (item == ITEM_CHOICE_BAND)
+            EXPECT_EQ(results[i].damage, results[0].damage);
+    }
+}
+#endif

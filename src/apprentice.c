@@ -63,16 +63,16 @@
 struct ApprenticePartyMovesData
 {
     u8 moveCounter;
-    u16 moves[MULTI_PARTY_SIZE][NUM_WHICH_MOVE_QUESTIONS];
+    enum Move moves[MULTI_PARTY_SIZE][NUM_WHICH_MOVE_QUESTIONS];
     u8 moveSlots[MULTI_PARTY_SIZE][NUM_WHICH_MOVE_QUESTIONS];
 };
 
 struct ApprenticeQuestionData
 {
-    u16 speciesId;
-    u16 altSpeciesId;
-    u16 move1;
-    u16 move2;
+    enum Species speciesId;
+    enum Species altSpeciesId;
+    enum Move move1;
+    enum Move move2;
 };
 
 // IWRAM common
@@ -202,7 +202,7 @@ static void SetPlayersApprenticeLvlMode(u8 mode)
 
 static void ShuffleApprenticeSpecies(void)
 {
-    u8 species[APPRENTICE_SPECIES_COUNT];
+    enum Species species[APPRENTICE_SPECIES_COUNT];
     u8 i;
 
     for (i = 0; i < ARRAY_COUNT(species); i++)
@@ -314,7 +314,7 @@ static u16 GetRandomAlternateMove(u8 monId)
     u8 i, j;
     u8 id;
     u8 numLearnsetMoves;
-    u16 species;
+    enum Species species;
     const struct LevelUpMove *learnset;
     bool32 needTMs = FALSE;
     enum Move move = MOVE_NONE;
@@ -434,7 +434,7 @@ static bool8 TrySetMove(u8 monId, enum Move move)
     return TRUE;
 }
 
-static void GetLatestLearnedMoves(u16 species, u16 *moves)
+static void GetLatestLearnedMoves(enum Species species, u16 *moves)
 {
     u8 i, j;
     u8 level, numLearnsetMoves;
@@ -497,7 +497,8 @@ static void SaveApprenticeParty(u8 numQuestions)
     for (i = 0; i < MULTI_PARTY_SIZE; i++)
     {
         gSaveBlock2Ptr->apprentices[0].party[i].species = SPECIES_NONE;
-        gSaveBlock2Ptr->apprentices[0].party[i].item = ITEM_NONE;
+        for (j = 0; j < MAX_MON_ITEMS; j++)
+            gSaveBlock2Ptr->apprentices[0].party[i].item[j] = ITEM_NONE;
         for (j = 0; j < MAX_MON_MOVES; j++)
             gSaveBlock2Ptr->apprentices[0].party[i].moves[j] = MOVE_NONE;
     }
@@ -523,10 +524,35 @@ static void SaveApprenticeParty(u8 numQuestions)
     {
         u8 questionId = PLAYER_APPRENTICE.questions[i].questionId;
         u8 monId = PLAYER_APPRENTICE.questions[i].monId;
+        enum Item item = ITEM_NONE;
         if (questionId == QUESTION_ID_WHAT_ITEM)
         {
             if (PLAYER_APPRENTICE.questions[i].suggestedChange)
-                apprenticeMons[monId]->item = PLAYER_APPRENTICE.questions[i].data;
+            {
+                item = PLAYER_APPRENTICE.questions[i].data;
+                if (B_HELD_ITEM_CATEGORIZATION)
+                {
+                    apprenticeMons[monId]->item[gItemsInfo[item].heldSlot] = item;
+                }
+                else
+                {
+                    if (item != ITEM_NONE)
+                        for (j = 0; j < MAX_MON_ITEMS; j++)
+                        {
+                            if (apprenticeMons[monId]->item[j] == ITEM_NONE)
+                            {
+                                apprenticeMons[monId]->item[j] = item;
+                                break;
+                            }
+                            apprenticeMons[monId]->item[0] = item; // If told to hold an item and all slots are full, puts it in the first slot
+                        }
+                    else // If told to not to hold an item, clears all item slots
+                        for (j = 0; j < MAX_MON_ITEMS; j++)
+                        {
+                            apprenticeMons[monId]->item[j] = item;
+                        }
+                }
+            }
         }
         else if (questionId == QUESTION_ID_WHICH_MOVE)
         {
@@ -564,7 +590,7 @@ static void CreateApprenticeMenu(u8 menu)
         top = 6;
         for (i = 0; i < MULTI_PARTY_SIZE; i++)
         {
-            u16 species;
+            enum Species species;
             u32 speciesTableId;
 
             speciesTableId = APPRENTICE_SPECIES_ID(i);
@@ -1183,20 +1209,20 @@ static void SetSavedApprenticeTrainerGfxId(void)
     u8 objectEventGfxId;
     u8 class = gApprentices[gSaveBlock2Ptr->apprentices[0].id].facilityClass;
 
-    for (i = 0; i < ARRAY_COUNT(gTowerMaleFacilityClasses) && gTowerMaleFacilityClasses[i] != class; i++)
+    for (i = 0; i < ARRAY_COUNT(gTowerMaleFacilityClasses) && gTowerMaleFacilityClasses[i].class != class; i++)
         ;
     if (i != ARRAY_COUNT(gTowerMaleFacilityClasses))
     {
-        objectEventGfxId = gTowerMaleTrainerGfxIds[i];
+        objectEventGfxId = gTowerMaleFacilityClasses[i].gfxId;
         VarSet(VAR_OBJ_GFX_ID_0, objectEventGfxId);
         return;
     }
 
-    for (i = 0; i < ARRAY_COUNT(gTowerFemaleFacilityClasses) && gTowerFemaleFacilityClasses[i] != class; i++)
+    for (i = 0; i < ARRAY_COUNT(gTowerFemaleFacilityClasses) && gTowerFemaleFacilityClasses[i].class != class; i++)
         ;
     if (i != ARRAY_COUNT(gTowerFemaleFacilityClasses))
     {
-        objectEventGfxId = gTowerFemaleTrainerGfxIds[i];
+        objectEventGfxId = gTowerFemaleFacilityClasses[i].gfxId;
         VarSet(VAR_OBJ_GFX_ID_0, objectEventGfxId);
     }
 }
@@ -1207,20 +1233,20 @@ static void SetPlayerApprenticeTrainerGfxId(void)
     u8 objectEventGfxId;
     u8 class = gApprentices[PLAYER_APPRENTICE.id].facilityClass;
 
-    for (i = 0; i < ARRAY_COUNT(gTowerMaleFacilityClasses) && gTowerMaleFacilityClasses[i] != class; i++)
+    for (i = 0; i < ARRAY_COUNT(gTowerMaleFacilityClasses) && gTowerMaleFacilityClasses[i].class != class; i++)
         ;
     if (i != ARRAY_COUNT(gTowerMaleFacilityClasses))
     {
-        objectEventGfxId = gTowerMaleTrainerGfxIds[i];
+        objectEventGfxId = gTowerMaleFacilityClasses[i].gfxId;
         VarSet(VAR_OBJ_GFX_ID_0, objectEventGfxId);
         return;
     }
 
-    for (i = 0; i < ARRAY_COUNT(gTowerFemaleFacilityClasses) && gTowerFemaleFacilityClasses[i] != class; i++)
+    for (i = 0; i < ARRAY_COUNT(gTowerFemaleFacilityClasses) && gTowerFemaleFacilityClasses[i].class != class; i++)
         ;
     if (i != ARRAY_COUNT(gTowerFemaleFacilityClasses))
     {
-        objectEventGfxId = gTowerFemaleTrainerGfxIds[i];
+        objectEventGfxId = gTowerFemaleFacilityClasses[i].gfxId;
         VarSet(VAR_OBJ_GFX_ID_0, objectEventGfxId);
     }
 }

@@ -84,13 +84,52 @@ SINGLE_BATTLE_TEST("Changing forms doesn't overwrite set stats (HP)")
 MULTI_BATTLE_TEST("Multi Battle Tests register partner's status1")
 {
     GIVEN {
-        MULTI_PLAYER(SPECIES_WOBBUFFET);
-        MULTI_PARTNER(SPECIES_WOBBUFFET);
-        MULTI_OPPONENT_A(SPECIES_WOBBUFFET);
-        MULTI_OPPONENT_B(SPECIES_WOBBUFFET);
+        PLAYER(SPECIES_WOBBUFFET);
+        PARTNER(SPECIES_WOBBUFFET);
+        OPPONENT_A(SPECIES_WOBBUFFET);
+        OPPONENT_B(SPECIES_WOBBUFFET);
     } WHEN {
         TURN { MOVE(playerLeft, MOVE_WILL_O_WISP, target: playerRight); }
     } SCENE {
         STATUS_ICON(playerRight, STATUS1_BURN);
     }
 }
+
+#if MAX_MON_TRAITS > 1
+SINGLE_BATTLE_TEST("Forced abilities activate on switch-in (Traits)")
+{
+    GIVEN {
+        PLAYER(SPECIES_ALAKAZAM);
+        PLAYER(SPECIES_KADABRA) { Ability(ABILITY_INNER_FOCUS); Innates(ABILITY_QUARK_DRIVE); SpAttack(400);}
+        OPPONENT(SPECIES_ARON);
+        OPPONENT(SPECIES_ALAKAZAM) { Ability(ABILITY_INNER_FOCUS); Innates(ABILITY_ELECTRIC_SURGE); };
+    } WHEN {
+        TURN { SWITCH(player, 1); SWITCH(opponent, 1);}
+    } SCENE {
+        ABILITY_POPUP(opponent, ABILITY_ELECTRIC_SURGE);
+        ABILITY_POPUP(player, ABILITY_QUARK_DRIVE);
+        MESSAGE("The Electric Terrain activated Kadabra's Quark Drive!");
+        MESSAGE("Kadabra's Sp. Atk was heightened!");
+    }
+}
+#endif
+
+#if MAX_MON_ITEMS > 1
+SINGLE_BATTLE_TEST("Changing forms doesn't overwrite set stats (not HP) (Items)")
+{
+    GIVEN {
+        PLAYER(SPECIES_DIANCIE) {Attack(10); Defense(10); Speed(10); SpAttack(10); SpDefense(10); Items(ITEM_ORAN_BERRY, ITEM_DIANCITE);}
+        OPPONENT(SPECIES_WOBBUFFET) {Speed(1);}
+    } WHEN {
+        TURN { MOVE(player, MOVE_CELEBRATE, gimmick: GIMMICK_MEGA); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_GENERAL, B_ANIM_MEGA_EVOLUTION, player);
+    } THEN {
+        EXPECT_EQ(player->attack, 10);
+        EXPECT_EQ(player->defense, 10);
+        EXPECT_EQ(player->speed, 10);
+        EXPECT_EQ(player->spAttack, 10);
+        EXPECT_EQ(player->spDefense, 10);
+    }
+}
+#endif

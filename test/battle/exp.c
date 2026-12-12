@@ -112,11 +112,45 @@ WILD_BATTLE_TEST("Large exp gains are supported", s32 exp) // #1455
         MESSAGE("The wild Blissey fainted!");
         EXPERIENCE_BAR(player, captureGainedExp: &results[i].exp);
     } THEN {
-        EXPECT(GetMonData(&gPlayerParty[0], MON_DATA_LEVEL) > 1);
-        EXPECT(GetMonData(&gPlayerParty[0], MON_DATA_EXP) > 1);
+        EXPECT(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_LEVEL) > 1);
+        EXPECT(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_EXP) > 1);
     } FINALLY {
         EXPECT_GT(results[1].exp, results[0].exp);
         EXPECT_GT(results[2].exp, results[1].exp);
+    }
+}
+
+WILD_BATTLE_TEST("Transformed Pokemon gives the experience points of the copied species in Gen 3 and 4")
+{
+    u32 speciesExp = 0;
+    u32 gen = 0;
+    s32 gainedExp;
+
+    for (u32 j = GEN_1; j <= GEN_LATEST; j++)
+    {
+        if (j == GEN_3 || j == GEN_4)
+        {
+            PARAMETRIZE(speciesExp = SPECIES_BLISSEY, gen = j);
+        }
+        else
+        {
+            PARAMETRIZE(speciesExp = SPECIES_DITTO, gen = j);
+        }
+    }
+
+    GIVEN {
+        WITH_CONFIG(B_SCALED_EXP, GEN_3);
+        WITH_CONFIG(B_TRANSFORM_BATTLE_REWARDS, gen);
+        PLAYER(SPECIES_BLISSEY) { Level(1); Moves(MOVE_MEMENTO);}
+        OPPONENT(SPECIES_DITTO) { Level(7); Ability(ABILITY_IMPOSTER); }
+    } WHEN {
+        TURN { MOVE(opponent, MOVE_MEMENTO); }
+    } SCENE {
+        EXPERIENCE_BAR(player, captureGainedExp: &gainedExp);
+    } THEN {
+        EXPECT_EQ(gainedExp, gSpeciesInfo[speciesExp].expYield);
+        EXPECT_EQ(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_EXP), 1 + gSpeciesInfo[speciesExp].expYield);
+        EXPECT_EQ(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_HP_EV), gSpeciesInfo[speciesExp].evYield_HP);
     }
 }
 
@@ -142,10 +176,177 @@ WILD_BATTLE_TEST("Exp Share(held) gives Experience to mons which did not partici
         NOT MESSAGE("The rest of your team gained EXP. Points thanks to the Exp. Share!");
     } THEN {
         if (item == ITEM_EXP_SHARE)
-            EXPECT_GT(GetMonData(&gPlayerParty[1], MON_DATA_EXP), gExperienceTables[gSpeciesInfo[SPECIES_WYNAUT].growthRate][40]);
+            EXPECT_GT(GetMonData(&gParties[B_TRAINER_PLAYER][1], MON_DATA_EXP), gExperienceTables[gSpeciesInfo[SPECIES_WYNAUT].growthRate][40]);
         else
-            EXPECT_EQ(GetMonData(&gPlayerParty[1], MON_DATA_EXP), gExperienceTables[gSpeciesInfo[SPECIES_WYNAUT].growthRate][40]);
+            EXPECT_EQ(GetMonData(&gParties[B_TRAINER_PLAYER][1], MON_DATA_EXP), gExperienceTables[gSpeciesInfo[SPECIES_WYNAUT].growthRate][40]);
     }
 }
 
 #endif // I_EXP_SHARE_ITEM
+
+AI_DOUBLE_BATTLE_TEST("Both player Pokemon gain experience in double battles")
+{
+    GIVEN {
+        PLAYER(SPECIES_WOBBUFFET) { Level(99); }
+        PLAYER(SPECIES_DITTO) { Level(1); }
+        OPPONENT(SPECIES_BRELOOM) { Moves(MOVE_MEMENTO); }
+        OPPONENT(SPECIES_BRELOOM) { Moves(MOVE_CELEBRATE); }
+    } WHEN {
+        TURN { }
+    } THEN {
+        EXPECT(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_EXP) > gExperienceTables[gSpeciesInfo[SPECIES_WOBBUFFET].growthRate][99]);
+        EXPECT(GetMonData(&gParties[B_TRAINER_PLAYER][1], MON_DATA_LEVEL) > 1);
+    }
+}
+
+AI_TWO_VS_ONE_BATTLE_TEST("Partner Pokemon do not gain experience")
+{
+    GIVEN {
+        PLAYER(SPECIES_METAPOD) { Level(1); }
+        PARTNER(SPECIES_DITTO) { Level(1); }
+        OPPONENT(SPECIES_BRELOOM) { Moves(MOVE_MEMENTO); }
+        OPPONENT(SPECIES_BRELOOM) { Moves(MOVE_CELEBRATE); }
+    } WHEN {
+        TURN { }
+    } THEN {
+        EXPECT_GT(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_LEVEL), 1);
+        EXPECT_EQ(GetMonData(&gParties[B_TRAINER_PARTNER][0], MON_DATA_LEVEL), 1);
+    }
+}
+
+AI_ONE_VS_TWO_BATTLE_TEST("Both opponent's Pokemon give experience in battle against two opponents")
+{
+    u32 expectedXp = 1; // level 1 xp
+    expectedXp += gSpeciesInfo[SPECIES_WYNAUT].expYield * 100 / 7; // level (100) * scaling multipler (1 / 7)
+    expectedXp += gSpeciesInfo[SPECIES_WOBBUFFET].expYield * 100 / 7;
+    GIVEN {
+        WITH_CONFIG(B_SCALED_EXP, GEN_3);
+        WITH_CONFIG(B_UNEVOLVED_EXP_MULTIPLIER, GEN_3);
+        PLAYER(SPECIES_METAPOD) { Level(1); Speed(3); }
+        PLAYER(SPECIES_WOBBUFFET) { Level(100); Speed(3); }
+        OPPONENT_B(SPECIES_WYNAUT) { Moves(MOVE_MEMENTO); Speed(2); }
+        OPPONENT_B(SPECIES_WYNAUT) { Moves(MOVE_CELEBRATE); Speed(1); }
+        OPPONENT_A(SPECIES_WOBBUFFET) { Moves(MOVE_MEMENTO); Speed(1); }
+        OPPONENT_A(SPECIES_WOBBUFFET) { Moves(MOVE_CELEBRATE); Speed(1); }
+    } WHEN {
+        TURN { }
+    } THEN {
+        EXPECT_EQ(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_EXP), expectedXp);
+    }
+}
+
+
+#if MAX_MON_TRAITS > 1
+WILD_BATTLE_TEST("Transformed Pokemon gives the experience points of the copied species in Gen 3 and 4 (Traits )")
+{
+    u32 speciesExp = 0;
+    u32 gen = 0;
+    s32 gainedExp;
+
+    for (u32 j = GEN_1; j <= GEN_LATEST; j++)
+    {
+        if (j == GEN_3 || j == GEN_4)
+        {
+            PARAMETRIZE(speciesExp = SPECIES_BLISSEY, gen = j);
+        }
+        else
+        {
+            PARAMETRIZE(speciesExp = SPECIES_DITTO, gen = j);
+        }
+    }
+
+    GIVEN {
+        WITH_CONFIG(B_SCALED_EXP, GEN_3);
+        WITH_CONFIG(B_TRANSFORM_BATTLE_REWARDS, gen);
+        PLAYER(SPECIES_BLISSEY) { Level(1); Moves(MOVE_MEMENTO);}
+        OPPONENT(SPECIES_DITTO) { Level(7); Ability(ABILITY_LIMBER); Innates(ABILITY_IMPOSTER); }
+    } WHEN {
+        TURN { MOVE(opponent, MOVE_MEMENTO); }
+    } SCENE {
+        EXPERIENCE_BAR(player, captureGainedExp: &gainedExp);
+    } THEN {
+        EXPECT_EQ(gainedExp, gSpeciesInfo[speciesExp].expYield);
+        EXPECT_EQ(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_EXP), 1 + gSpeciesInfo[speciesExp].expYield);
+        EXPECT_EQ(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_HP_EV), gSpeciesInfo[speciesExp].evYield_HP);
+    }
+}
+#endif
+
+#if MAX_MON_ITEMS > 1
+WILD_BATTLE_TEST("Lucky Egg boosts gained exp points by 50% (Items)", s32 exp)
+{
+    enum Item item = ITEM_NONE;
+
+    PARAMETRIZE { item = ITEM_LUCKY_EGG; }
+    PARAMETRIZE { item = ITEM_NONE; }
+
+    GIVEN {
+        PLAYER(SPECIES_WOBBUFFET) { Level(20); Items(ITEM_ORAN_BERRY, item); }
+        OPPONENT(SPECIES_CATERPIE) { Level(10); HP(1); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_SCRATCH); }
+    } SCENE {
+        MESSAGE("Wobbuffet used Scratch!");
+        MESSAGE("The wild Caterpie fainted!");
+        EXPERIENCE_BAR(player, captureGainedExp: &results[i].exp);
+    } FINALLY {
+        EXPECT_MUL_EQ(results[1].exp, Q_4_12(1.5), results[0].exp);
+    }
+}
+
+WILD_BATTLE_TEST("Large exp gains are supported (Items)", s32 exp) // #1455
+{
+    u8 level = 0;
+
+    PARAMETRIZE { level = 10; }
+    PARAMETRIZE { level = 50; }
+    PARAMETRIZE { level = MAX_LEVEL; }
+
+    GIVEN {
+        PLAYER(SPECIES_WOBBUFFET) { Level(1); Items(ITEM_ORAN_BERRY, ITEM_LUCKY_EGG); OTName("Test"); } // OT Name is different so it gets more exp as a traded mon
+        OPPONENT(SPECIES_BLISSEY) { Level(level); HP(1); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_SCRATCH); }
+    } SCENE {
+        MESSAGE("Wobbuffet used Scratch!");
+        MESSAGE("The wild Blissey fainted!");
+        EXPERIENCE_BAR(player, captureGainedExp: &results[i].exp);
+    } THEN {
+        EXPECT(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_LEVEL) > 1);
+        EXPECT(GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_EXP) > 1);
+    } FINALLY {
+        EXPECT_GT(results[1].exp, results[0].exp);
+        EXPECT_GT(results[2].exp, results[1].exp);
+    }
+}
+
+#if I_EXP_SHARE_ITEM < GEN_6
+
+WILD_BATTLE_TEST("Exp Share(held) gives Experience to mons which did not participate in battle (Items)")
+{
+    enum Item item = ITEM_NONE;
+
+    PARAMETRIZE { item = ITEM_NONE; }
+    PARAMETRIZE { item = ITEM_EXP_SHARE; }
+
+    GIVEN {
+        PLAYER(SPECIES_WOBBUFFET);
+        PLAYER(SPECIES_WYNAUT) { Level(40); Items(ITEM_ORAN_BERRY, item); }
+        OPPONENT(SPECIES_CATERPIE) { Level(10); HP(1); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_SCRATCH); }
+    } SCENE {
+        MESSAGE("Wobbuffet used Scratch!");
+        MESSAGE("The wild Caterpie fainted!");
+        // This message should appear only for gen6> exp share.
+        NOT MESSAGE("The rest of your team gained EXP. Points thanks to the Exp. Share!");
+    } THEN {
+        if (item == ITEM_EXP_SHARE)
+            EXPECT_GT(GetMonData(&gParties[B_TRAINER_PLAYER][1], MON_DATA_EXP), gExperienceTables[gSpeciesInfo[SPECIES_WYNAUT].growthRate][40]);
+        else
+            EXPECT_EQ(GetMonData(&gParties[B_TRAINER_PLAYER][1], MON_DATA_EXP), gExperienceTables[gSpeciesInfo[SPECIES_WYNAUT].growthRate][40]);
+    }
+}
+
+#endif // I_EXP_SHARE_ITEM
+#endif

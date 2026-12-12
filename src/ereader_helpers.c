@@ -31,7 +31,6 @@ struct SendRecvMgr
     int checksum;
 };
 
-static void GetKeyInput(void);
 static u16 DetermineSendRecvState(u8);
 static void EnableSio(void);
 static void DisableTm3(void);
@@ -39,9 +38,6 @@ static void SetUpTransferManager(size_t, const void *, void *);
 static void StartTm3(void);
 
 static struct SendRecvMgr sSendRecvMgr;
-static u16 sJoyNewOrRepeated;
-static u16 sJoyNew;
-static u16 sSendRecvStatus;
 static u16 sCounter1;
 static u32 sCounter2;
 static u16 sSavedIme;
@@ -65,7 +61,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             [2] = DUMMY_HILL_MON,
             [3] = {
                 .species = SPECIES_SWALOT,
-                .heldItem = ITEM_SHELL_BELL,
+                .heldItem = { ITEM_SHELL_BELL },
                 .moves = { MOVE_SLUDGE_BOMB, MOVE_SHADOW_BALL, MOVE_PAIN_SPLIT, MOVE_YAWN },
                 .hpEV = 55,
                 .attackEV = 255,
@@ -87,7 +83,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             },
             [4] = {
                 .species = SPECIES_DUSTOX,
-                .heldItem = ITEM_BRIGHT_POWDER,
+                .heldItem = { ITEM_BRIGHT_POWDER },
                 .moves = { MOVE_SILVER_WIND, MOVE_SLUDGE_BOMB, MOVE_SHADOW_BALL, MOVE_GIGA_DRAIN },
                 .hpEV = 0,
                 .attackEV = 255,
@@ -109,7 +105,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             },
             [5] = {
                 .species = SPECIES_RELICANTH,
-                .heldItem = ITEM_QUICK_CLAW,
+                .heldItem = { ITEM_QUICK_CLAW },
                 .moves = { MOVE_ANCIENT_POWER, MOVE_SURF, MOVE_EARTHQUAKE, MOVE_AMNESIA },
                 .hpEV = 100,
                 .attackEV = 0,
@@ -145,7 +141,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             [2] = DUMMY_HILL_MON,
             [3] = {
                 .species = SPECIES_CACTURNE,
-                .heldItem = ITEM_QUICK_CLAW,
+                .heldItem = { ITEM_QUICK_CLAW },
                 .moves = { MOVE_GIGA_DRAIN, MOVE_FEINT_ATTACK, MOVE_THUNDER_PUNCH, MOVE_GROWTH },
                 .hpEV = 55,
                 .attackEV = 0,
@@ -167,7 +163,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             },
             [4] = {
                 .species = SPECIES_SWELLOW,
-                .heldItem = ITEM_BRIGHT_POWDER,
+                .heldItem = { ITEM_BRIGHT_POWDER },
                 .moves = { MOVE_FACADE, MOVE_AERIAL_ACE, MOVE_QUICK_ATTACK, MOVE_DOUBLE_TEAM },
                 .hpEV = 255,
                 .attackEV = 255,
@@ -189,7 +185,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             },
             [5] = {
                 .species = SPECIES_WHISCASH,
-                .heldItem = ITEM_CHESTO_BERRY,
+                .heldItem = { ITEM_CHESTO_BERRY },
                 .moves = { MOVE_SURF, MOVE_EARTHQUAKE, MOVE_AMNESIA, MOVE_REST },
                 .hpEV = 0,
                 .attackEV = 255,
@@ -225,7 +221,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             [2] = DUMMY_HILL_MON,
             [3] = {
                 .species = SPECIES_DELCATTY,
-                .heldItem = ITEM_LUM_BERRY,
+                .heldItem = { ITEM_LUM_BERRY },
                 .moves = { MOVE_SING, MOVE_BODY_SLAM, MOVE_SHADOW_BALL, MOVE_IRON_TAIL },
                 .hpEV = 0,
                 .attackEV = 255,
@@ -247,7 +243,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             },
             [4] = {
                 .species = SPECIES_ROSELIA,
-                .heldItem = ITEM_LEFTOVERS,
+                .heldItem = { ITEM_LEFTOVERS },
                 .moves = { MOVE_GIGA_DRAIN, MOVE_GRASS_WHISTLE, MOVE_TOXIC, MOVE_LEECH_SEED },
                 .hpEV = 255,
                 .attackEV = 0,
@@ -269,7 +265,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             },
             [5] = {
                 .species = SPECIES_BEAUTIFLY,
-                .heldItem = ITEM_BRIGHT_POWDER,
+                .heldItem = { ITEM_BRIGHT_POWDER },
                 .moves = { MOVE_SILVER_WIND, MOVE_AERIAL_ACE, MOVE_ATTRACT, MOVE_PSYCHIC },
                 .hpEV = 100,
                 .attackEV = 200,
@@ -305,7 +301,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             [2] = DUMMY_HILL_MON,
             [3] = {
                 .species = SPECIES_MAWILE,
-                .heldItem = ITEM_BRIGHT_POWDER,
+                .heldItem = { ITEM_BRIGHT_POWDER },
                 .moves = { MOVE_CRUNCH, MOVE_FLAMETHROWER, MOVE_THUNDER_PUNCH, MOVE_COMET_PUNCH },
                 .hpEV = 0,
                 .attackEV = 0,
@@ -327,7 +323,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             },
             [4] = {
                 .species = SPECIES_SHARPEDO,
-                .heldItem = ITEM_SCOPE_LENS,
+                .heldItem = { ITEM_SCOPE_LENS },
                 .moves = { MOVE_SURF, MOVE_CRUNCH, MOVE_DOUBLE_EDGE, MOVE_EARTHQUAKE },
                 .hpEV = 255,
                 .attackEV = 0,
@@ -349,7 +345,7 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
             },
             [5] = {
                 .species = SPECIES_BANETTE,
-                .heldItem = ITEM_LUM_BERRY,
+                .heldItem = { ITEM_LUM_BERRY },
                 .moves = { MOVE_PSYCHIC, MOVE_SHADOW_BALL, MOVE_THUNDERBOLT, MOVE_WILL_O_WISP },
                 .hpEV = 255,
                 .attackEV = 0,
@@ -502,88 +498,6 @@ bool32 ReadTrainerHillAndValidate(void)
     struct EReaderTrainerHillSet *hillSet = AllocZeroed(SECTOR_SIZE);
     bool32 result = TryReadTrainerHill(hillSet);
     Free(hillSet);
-    return result;
-}
-
-int EReader_Send(int size, const void *src)
-{
-    int result;
-    int sendStatus;
-
-    EReaderHelper_SaveRegsState();
-    while (1)
-    {
-        GetKeyInput();
-        if (sJoyNew & B_BUTTON)
-            gShouldAdvanceLinkState = 2;
-
-        sendStatus = EReaderHandleTransfer(1, size, src, NULL);
-        sSendRecvStatus = sendStatus;
-        if ((sSendRecvStatus & EREADER_XFER_MASK) == 0 && sSendRecvStatus & EREADER_CHECKSUM_OK_MASK)
-        {
-            result = 0;
-            break;
-        }
-        else if (sSendRecvStatus & EREADER_CANCEL_KEY_MASK)
-        {
-            result = 1;
-            break;
-        }
-        else if (sSendRecvStatus & EREADER_CANCEL_TIMEOUT_MASK)
-        {
-            result = 2;
-            break;
-        }
-        else
-        {
-            gShouldAdvanceLinkState = 0;
-            VBlankIntrWait();
-        }
-    }
-
-    CpuFill32(0, &sSendRecvMgr, sizeof(sSendRecvMgr));
-    EReaderHelper_RestoreRegsState();
-    return result;
-}
-
-int EReader_Recv(void *dest)
-{
-    int result;
-    int recvStatus;
-
-    EReaderHelper_SaveRegsState();
-    while (1)
-    {
-        GetKeyInput();
-        if (sJoyNew & B_BUTTON)
-            gShouldAdvanceLinkState = 2;
-
-        recvStatus = EReaderHandleTransfer(0, 0, NULL, dest);
-        sSendRecvStatus = recvStatus;
-        if ((sSendRecvStatus & EREADER_XFER_MASK) == 0 && sSendRecvStatus & EREADER_CHECKSUM_OK_MASK)
-        {
-            result = 0;
-            break;
-        }
-        else if (sSendRecvStatus & EREADER_CANCEL_KEY_MASK)
-        {
-            result = 1;
-            break;
-        }
-        else if (sSendRecvStatus & EREADER_CANCEL_TIMEOUT_MASK)
-        {
-            result = 2;
-            break;
-        }
-        else
-        {
-            gShouldAdvanceLinkState = 0;
-            VBlankIntrWait();
-        }
-    }
-
-    CpuFill32(0, &sSendRecvMgr, sizeof(sSendRecvMgr));
-    EReaderHelper_RestoreRegsState();
     return result;
 }
 
@@ -838,13 +752,6 @@ static void DisableTm3(void)
 {
     REG_TM3CNT_H &= ~TIMER_ENABLE;
     REG_TM3CNT_L = 0xFDA7;
-}
-
-static void GetKeyInput(void)
-{
-    int rawKeys = REG_KEYINPUT ^ KEYS_MASK;
-    sJoyNew = rawKeys & ~sJoyNewOrRepeated;
-    sJoyNewOrRepeated = rawKeys;
 }
 
 void EReaderHelper_SaveRegsState(void)

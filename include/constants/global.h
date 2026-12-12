@@ -25,9 +25,11 @@
 #include "config/follower_npc.h"
 #include "config/general.h"
 #include "config/item.h"
+#include "config/map_preview_screen.h"
 #include "config/overworld.h"
 #include "config/pokemon.h"
 #include "config/summary_screen.h"
+#include "config/wild_encounter.h"
 
 // Invalid Versions show as "----------" in Gen 4 and Gen 5's summary screen.
 // In Gens 6 and 7, invalid versions instead show "a distant land" in the summary screen.
@@ -103,7 +105,6 @@ enum Language
 #define MAX_REMATCH_ENTRIES 100 // only REMATCH_TABLE_ENTRIES (78) are used
 #define NUM_CONTEST_WINNERS 13
 #define UNION_ROOM_KB_ROW_COUNT 10
-#define GIFT_RIBBONS_COUNT 11
 #define SAVED_TRENDS_COUNT 5
 #define PYRAMID_BAG_ITEMS_COUNT 10
 #define ROAMER_COUNT 1 // Number of maximum concurrent active roamers
@@ -134,8 +135,14 @@ enum FrontierLevelMode
 #define TRAINER_ID_LENGTH 4
 #define MAX_MON_MOVES 4
 #define ALL_MOVES_MASK ((1 << MAX_MON_MOVES) - 1)
-
 #define CONTESTANT_COUNT 4
+#define MAX_MON_INNATES_INTERNAL 3 // The max number of Innates that a pokemon can have in the species definition lists.
+#define MAX_MON_TRAITS (MAX_MON_INNATES + 1) // The max number of Innates with Abilities included
+#define MAX_MON_ITEMS_INTERNAL 2 // (Min 2) Max number of Items that pokemon can have in code, currently minimum 2 to accomodate minimum multi item variable definitions.
+
+// ---Traits and Items customization settings---
+#define MAX_MON_INNATES 3 // (Minimum 0, Max 3 (MAX_MON_INNATES_INTERNAL)) The max number of Innates that are enabled in gameplay. Could be altered in game if you add an option for it.
+#define MAX_MON_ITEMS 2 // (Minimum 1, Max 2 (MAX_MON_ITEMS_INTERNAL)) Number of items that can be held by a pokemon during gameplay
 
 enum ContestCategories
 {
@@ -229,5 +236,15 @@ enum Connection
 #if TESTING
 #include "config/test.h"
 #endif
+
+// Multi Items
+#define RECYCLE_ITEM_RECYCLE    1
+#define RECYCLE_ITEM_PICKUP     2
+#define RECYCLE_ITEM_HARVEST    3
+#define LAST_ITEM_CORROSIVE     1
+#define LAST_ITEM_FLING         2
+#define TRIGGER_HARVEST         1
+#define TRIGGER_BALL_FETCH      2
+#define TRIGGER_PICKUP          3
 
 #endif // GUARD_CONSTANTS_GLOBAL_H

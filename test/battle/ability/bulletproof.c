@@ -11,10 +11,30 @@ SINGLE_BATTLE_TEST("Bulletproof makes ballistic moves fail against the ability u
         TURN { MOVE(player, MOVE_ELECTRO_BALL); }
     } SCENE {
         ABILITY_POPUP(opponent, ABILITY_BULLETPROOF);
-        MESSAGE("The opposing Chespin's Bulletproof blocks Electro Ball!");
+        MESSAGE("It doesn't affect the opposing Chespin…");
         NONE_OF {
             ANIMATION(ANIM_TYPE_MOVE, MOVE_ELECTRO_BALL, player);
             HP_BAR(opponent);
         }
     }
 }
+
+#if MAX_MON_TRAITS > 1
+SINGLE_BATTLE_TEST("Bulletproof makes ballistic moves fail against the ability user (Traits)")
+{
+    GIVEN {
+        ASSUME(IsBallisticMove(MOVE_ELECTRO_BALL));
+        PLAYER(SPECIES_WOBBUFFET);
+        OPPONENT(SPECIES_CHESPIN) { Ability(ABILITY_OVERGROW); Innates(ABILITY_BULLETPROOF); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_ELECTRO_BALL); }
+    } SCENE {
+        ABILITY_POPUP(opponent, ABILITY_BULLETPROOF);
+        MESSAGE("It doesn't affect the opposing Chespin…");
+        NONE_OF {
+            ANIMATION(ANIM_TYPE_MOVE, MOVE_ELECTRO_BALL, player);
+            HP_BAR(opponent);
+        }
+    }
+}
+#endif
